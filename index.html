@@ -4,14 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leitor SSCC</title>
-
   <script src="https://unpkg.com/html5-qrcode"></script>
-
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
     body {
       font-family: Arial, sans-serif;
       background: #f3f4f6;
@@ -19,7 +13,6 @@
       padding: 15px;
       text-align: center;
     }
-
     .container {
       max-width: 500px;
       margin: auto;
@@ -27,30 +20,17 @@
       padding: 20px;
       border-radius: 12px;
     }
-
-    h2 {
-      color: #333;
-    }
-
-    p {
-      color: #555;
-      line-height: 1.5;
-    }
-
     #reader {
       width: 100%;
       margin-top: 20px;
     }
-
     #mensagem {
       margin-top: 20px;
       font-weight: bold;
       overflow-wrap: anywhere;
     }
-
     #resultado {
       font-size: 22px;
-      letter-spacing: 1px;
       font-weight: bold;
       padding: 15px;
       background: #f0f0f0;
@@ -58,64 +38,34 @@
       margin-top: 12px;
       overflow-wrap: anywhere;
     }
-
-    button {
-      width: 100%;
-      padding: 16px;
-      margin-top: 15px;
-      border: 0;
-      border-radius: 7px;
-      background: #007a3d;
-      color: white;
-      font-size: 17px;
-      font-weight: bold;
-    }
-
-    button:disabled {
-      background: #999;
-    }
-
-    #enviar {
-      display: none;
-    }
   </style>
 </head>
-
 <body>
   <div class="container">
-
     <h2>Leitura de SSCC</h2>
-
-    <p>
-      Aponta a câmara para o código de barras da etiqueta.
-      Mantém o código dentro da área de leitura.
-    </p>
-
+    <p>Aponta a câmara para o código de barras da etiqueta.</p>
     <div id="reader"></div>
-
     <div id="mensagem">A preparar a câmara...</div>
-
     <div id="resultado"></div>
-
-    <button id="enviar" onclick="enviarResultado()">
-      ENVIAR SSCC PARA O REGISTO
-    </button>
-
-    <button id="voltar" onclick="voltarAoFormulario()">
-      VOLTAR AO REGISTO
-    </button>
-
   </div>
 
   <script>
     var leitor = null;
-    var codigoLido = '';
     var concluido = false;
 
     function iniciar() {
       if (typeof Html5Qrcode === 'undefined') {
         document.getElementById('mensagem').textContent =
-          'Erro ao carregar o leitor. Atualiza a página.';
+          'Erro ao carregar o leitor.';
+        return;
+      }
+
+      var parametros = new URLSearchParams(window.location.search);
+      var enderecoRegresso = parametros.get('return');
+
+      if (!enderecoRegresso) {
+        document.getElementById('mensagem').textContent =
+          'Não foi indicado o endereço do formulário.';
         return;
       }
 
@@ -131,7 +81,6 @@
               height: Math.min(180, Math.floor(altura * 0.65))
             };
           },
-          aspectRatio: 1.777,
           formatsToSupport: [
             Html5QrcodeSupportedFormats.CODE_128,
             Html5QrcodeSupportedFormats.ITF,
@@ -145,62 +94,30 @@
         },
         function(codigo) {
           if (concluido) return;
-
           concluido = true;
-          codigoLido = codigo;
 
           document.getElementById('mensagem').textContent =
-            'Código detetado:';
+            'Leitura concluída. A regressar ao formulário...';
 
-          document.getElementById('resultado').textContent =
-            codigoLido;
+          document.getElementById('resultado').textContent = codigo;
 
-          document.getElementById('enviar').style.display = 'block';
+          leitor.stop().then(function() {
+            var destino = new URL(enderecoRegresso);
+            destino.searchParams.set('sscc', codigo);
 
-          document.getElementById('mensagem').textContent =
-            'Leitura concluída.';
-
-          leitor.stop().catch(function() {});
+            setTimeout(function() {
+              window.location.replace(destino.toString());
+            }, 700);
+          }).catch(function() {
+            document.getElementById('mensagem').textContent =
+              'Código lido, mas não foi possível regressar automaticamente.';
+          });
         },
         function() {}
-      ).catch(function(erro) {
+      ).catch(function() {
         document.getElementById('mensagem').textContent =
-          'Não foi possível abrir a câmara. Verifica as permissões do Chrome.';
+          'Não foi possível abrir a câmara. Verifica as permissões.';
       });
-    }
-
-    function enviarResultado() {
-      if (!codigoLido) return;
-
-      if (window.opener && !window.opener.closed) {
-        window.opener.postMessage({
-          tipo: 'SSCC_LIDO',
-          codigo: codigoLido
-        }, '*');
-
-        document.getElementById('mensagem').textContent =
-          'Código enviado. A regressar ao formulário...';
-
-        setTimeout(function() {
-          window.close();
-        }, 800);
-
-      } else {
-        document.getElementById('mensagem').textContent =
-          'Não foi possível encontrar o formulário original. Código lido:';
-      }
-    }
-
-    function voltarAoFormulario() {
-      if (leitor && leitor.isScanning) {
-        leitor.stop().then(function() {
-          window.close();
-        }).catch(function() {
-          window.close();
-        });
-      } else {
-        window.close();
-      }
     }
 
     iniciar();
