@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leitor SSCC</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -13,6 +14,7 @@
       padding: 15px;
       text-align: center;
     }
+
     .container {
       max-width: 500px;
       margin: auto;
@@ -20,15 +22,30 @@
       padding: 20px;
       border-radius: 12px;
     }
+
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 15px;
+      border: 0;
+      border-radius: 7px;
+      background: #007a3d;
+      color: white;
+      font-size: 17px;
+      font-weight: bold;
+    }
+
     #reader {
       width: 100%;
       margin-top: 20px;
     }
+
     #mensagem {
       margin-top: 20px;
       font-weight: bold;
       overflow-wrap: anywhere;
     }
+
     #resultado {
       font-size: 22px;
       font-weight: bold;
@@ -38,36 +55,54 @@
       margin-top: 12px;
       overflow-wrap: anywhere;
     }
+
+    #iniciar, #voltar {
+      display: block;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
     <h2>Leitura de SSCC</h2>
-    <p>Aponta a câmara para o código de barras da etiqueta.</p>
+
+    <p>Carrega no botão para iniciar a câmara e aponta para o código de barras.</p>
+
+    <button id="iniciar" onclick="iniciarLeitura()">
+      INICIAR CÂMARA
+    </button>
+
     <div id="reader"></div>
-    <div id="mensagem">A preparar a câmara...</div>
+    <div id="mensagem">À espera de iniciar a leitura.</div>
     <div id="resultado"></div>
+
+    <button id="voltar" onclick="voltarFormulario()">
+      VOLTAR AO REGISTO
+    </button>
   </div>
 
   <script>
     var leitor = null;
     var concluido = false;
+    var enderecoRegresso = '';
 
-    function iniciar() {
+    function iniciarLeitura() {
       if (typeof Html5Qrcode === 'undefined') {
-        document.getElementById('mensagem').textContent =
-          'Erro ao carregar o leitor.';
+        mensagem('Erro ao carregar o leitor.', 'red');
         return;
       }
 
-      var parametros = new URLSearchParams(window.location.search);
-      var enderecoRegresso = parametros.get('return');
+      var parametros = new URLSearchParams(location.search);
+      enderecoRegresso = parametros.get('return') || '';
 
       if (!enderecoRegresso) {
-        document.getElementById('mensagem').textContent =
-          'Não foi indicado o endereço do formulário.';
+        mensagem('Não foi indicado o endereço do formulário.', 'red');
         return;
       }
+
+      concluido = false;
+      document.getElementById('iniciar').disabled = true;
+      mensagem('A iniciar a câmara...', '#333');
 
       leitor = new Html5Qrcode('reader');
 
@@ -96,9 +131,7 @@
           if (concluido) return;
           concluido = true;
 
-          document.getElementById('mensagem').textContent =
-            'Leitura concluída. A regressar ao formulário...';
-
+          mensagem('Código lido! A regressar ao formulário...', 'green');
           document.getElementById('resultado').textContent = codigo;
 
           leitor.stop().then(function() {
@@ -106,21 +139,42 @@
             destino.searchParams.set('sscc', codigo);
 
             setTimeout(function() {
-              window.location.replace(destino.toString());
+              location.replace(destino.toString());
             }, 700);
           }).catch(function() {
-            document.getElementById('mensagem').textContent =
-              'Código lido, mas não foi possível regressar automaticamente.';
+            mensagem('Código lido, mas não foi possível regressar.', 'red');
           });
         },
         function() {}
-      ).catch(function() {
-        document.getElementById('mensagem').textContent =
-          'Não foi possível abrir a câmara. Verifica as permissões.';
+      ).then(function() {
+        mensagem('Câmara ativa. Aproxima o código de barras.', 'green');
+      }).catch(function(erro) {
+        document.getElementById('iniciar').disabled = false;
+        mensagem(
+          'Não foi possível abrir a câmara. Verifica as permissões do Chrome. ' +
+          (erro && erro.message ? erro.message : ''),
+          'red'
+        );
       });
     }
 
-    iniciar();
+    function voltarFormulario() {
+      if (!enderecoRegresso) {
+        enderecoRegresso = new URLSearchParams(location.search).get('return') || '';
+      }
+
+      if (enderecoRegresso) {
+        location.replace(enderecoRegresso);
+      } else {
+        mensagem('Não foi encontrado o endereço do formulário.', 'red');
+      }
+    }
+
+    function mensagem(texto, cor) {
+      var elemento = document.getElementById('mensagem');
+      elemento.textContent = texto;
+      elemento.style.color = cor;
+    }
   </script>
 </body>
 </html>
